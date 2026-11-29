@@ -96,3 +96,63 @@ def test_expired_or_tampered_session_is_rejected(client):
     tampered = main.sign_session("test-admin", int(time.time()) + 600) + "x"
     client.cookies.set(main.SESSION_COOKIE, tampered)
     assert client.get("/api/me").status_code == 401
+
+
+
+def test_3xui_summary_counts_clients_and_traffic():
+    from app.xui import summarize_inbounds
+
+    now_ms = int(time.time() * 1000)
+    inbounds = [
+        {
+            "id": 7,
+            "settings": {
+                "clients": [
+                    {"email": "active-user", "enable": True, "expiryTime": now_ms + 60_000, "totalGB": 10},
+                    {"email": "expired-user", "enable": True, "expiryTime": 1, "totalGB": 10},
+                ]
+            },
+            "clientStats": [
+                {"email": "active-user", "up": 1024, "down": 2048},
+                {"email": "expired-user", "up": 4096, "down": 0},
+            ],
+        },
+        {
+            "id": 8,
+            "settings": {"clients": [{"email": "other-inbound-user", "enable": True}]},
+            "clientStats": [],
+        },
+    ]
+
+    summary = summarize_inbounds(inbounds, inbound_id=7)
+    assert summary == {
+        "clients": 2,
+        "active_clients": 1,
+        "expired_clients": 1,
+        "traffic_used_bytes": 7168,
+        "inbounds": 1,
+    }
+
+
+def test_3xui_summary_accepts_json_encoded_settings():
+    from app.xui import summarize_inbounds
+
+    summary = summarize_inbounds([
+        {
+            "id": 1,
+            "settings": '{"clients":[{"email":"legacy-user","enable":true}]}',
+            "clientStats": [],
+        }
+    ])
+    assert summary["clients"] == 1
+    assert summary["active_clients"] == 1
+
+
+def test_3xui_http_is_rejected_for_public_hosts(monkeypatch):
+    from app.xui import XUIError, _configuration
+
+    monkeypatch.setenv("XUI_BASE_URL", "http://example.com")
+    monkeypatch.setenv("XUI_USERNAME", "admin")
+    monkeypatch.setenv("XUI_PASSWORD", "secret")
+    with pytest.raises(XUIError):
+        _configuration()
