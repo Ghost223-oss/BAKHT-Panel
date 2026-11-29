@@ -57,7 +57,7 @@ Requirements: a Linux VPS with Docker Engine and the Docker Compose plugin insta
 The Compose file creates a named persistent volume called `bakht_data` and mounts it at `/etc/x-ui`. Back up this volume regularly. To update, run `git pull` followed by `docker compose up -d --build`. Do not run `docker compose down -v` unless you intentionally want to delete the persistent database and configuration.
 
 ## Deploy on Railway
-Use the root `Dockerfile` deployment (configured in `railway.json`), attach a persistent volume mounted at exactly `/etc/x-ui`, set `BAKHT_ADMIN_USERNAME` and `BAKHT_ADMIN_PASSWORD` as Railway service variables, and expose the container's HTTP port `8080`. Keep one replica because the panel uses a single persistent SQLite database. Health check path: `/jx-health`.
+Use the root `Dockerfile` deployment (configured in `railway.json`). In the Railway service settings, set `PORT=8080`, `BAKHT_ADMIN_USERNAME`, and `BAKHT_ADMIN_PASSWORD` (at least 14 characters). Attach a persistent volume mounted at exactly `/etc/x-ui`, then generate a public domain targeting port `8080`. Keep one replica because the panel uses a single persistent SQLite database. Health check path: `/jx-health`. Railway uses the configured `PORT` for public routing and health checks; the container's Nginx listener is `0.0.0.0:8080`.
 
 ## Other Docker hosts
 The root `Dockerfile` can also be built and run directly:
