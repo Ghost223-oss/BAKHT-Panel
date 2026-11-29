@@ -8,6 +8,7 @@ import os
 import secrets
 import sqlite3
 import time
+from urllib.parse import urlsplit
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -26,6 +27,9 @@ ADMIN_PASSWORD = os.getenv("BAKHT_ADMIN_PASSWORD", "")
 SECRET_KEY = os.getenv("BAKHT_SECRET_KEY", "")
 COOKIE_SECURE = os.getenv("BAKHT_COOKIE_SECURE", "false").lower() == "true"
 SESSION_COOKIE = "bakht_session"
+LOGIN_MAX_FAILURES = max(3, int(os.getenv("BAKHT_LOGIN_MAX_FAILURES", "5")))
+LOGIN_WINDOW_SECONDS = max(60, int(os.getenv("BAKHT_LOGIN_WINDOW_SECONDS", "900")))
+LOGIN_BLOCK_SECONDS = max(60, int(os.getenv("BAKHT_LOGIN_BLOCK_SECONDS", "900")))
 
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -44,6 +48,14 @@ def initialize_database() -> None:
                 event_type TEXT NOT NULL,
                 detail TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS login_attempts (
+                attempt_key TEXT PRIMARY KEY,
+                window_started INTEGER NOT NULL,
+                failures INTEGER NOT NULL DEFAULT 0,
+                blocked_until INTEGER NOT NULL DEFAULT 0
             )
         """)
         connection.commit()
@@ -92,6 +104,72 @@ def require_admin(request: Request) -> str:
     return username
 
 
+def ensure_same_origin(request: Request) -> None:
+    """Reject cross-site state-changing browser requests when browser metadata exists."""
+    fetch_site = request.headers.get("sec-fetch-site", "").lower()
+    if fetch_site == "cross-site":
+        raise HTTPException(status_code=403, detail="درخواست بین‌سایتی مجاز نیست")
+    origin = request.headers.get("origin")
+    if origin:
+        parsed = urlsplit(origin)
+        if parsed.scheme not in {"http", "https"} or parsed.netloc != request.url.netloc:
+            raise HTTPException(status_code=403, detail="مبدأ درخواست معتبر نیست")
+
+
+def login_attempt_key(request: Request, username: str) -> str:
+    host = request.client.host if request.client else "unknown"
+    raw = f"{host}|{username.strip().casefold()}"
+    return hmac.new(SECRET_KEY.encode(), raw.encode(), hashlib.sha256).hexdigest()
+
+
+def login_is_blocked(key: str) -> int:
+    now = int(time.time())
+    with sqlite3.connect(DATABASE_PATH) as connection:
+        row = connection.execute(
+            "SELECT window_started, failures, blocked_until FROM login_attempts WHERE attempt_key = ?",
+            (key,),
+        ).fetchone()
+        if not row:
+            return 0
+        window_started, failures, blocked_until = row
+        if blocked_until > now:
+            return blocked_until - now
+        if now - window_started >= LOGIN_WINDOW_SECONDS:
+            connection.execute("DELETE FROM login_attempts WHERE attempt_key = ?", (key,))
+            connection.commit()
+        return 0
+
+
+def record_login_failure(key: str) -> None:
+    now = int(time.time())
+    with sqlite3.connect(DATABASE_PATH) as connection:
+        row = connection.execute(
+            "SELECT window_started, failures FROM login_attempts WHERE attempt_key = ?",
+            (key,),
+        ).fetchone()
+        if not row or now - row[0] >= LOGIN_WINDOW_SECONDS:
+            started, failures = now, 1
+        else:
+            started, failures = row[0], row[1] + 1
+        blocked_until = now + LOGIN_BLOCK_SECONDS if failures >= LOGIN_MAX_FAILURES else 0
+        connection.execute(
+            """INSERT INTO login_attempts(attempt_key, window_started, failures, blocked_until)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(attempt_key) DO UPDATE SET
+                 window_started=excluded.window_started,
+                 failures=excluded.failures,
+                 blocked_until=excluded.blocked_until""",
+            (key, started, failures, blocked_until),
+        )
+        connection.commit()
+
+
+def clear_login_failures(key: str) -> None:
+    with sqlite3.connect(DATABASE_PATH) as connection:
+        connection.execute("DELETE FROM login_attempts WHERE attempt_key = ?", (key,))
+        connection.commit()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_database()
@@ -121,14 +199,32 @@ async def home() -> str:
 
 
 @app.post("/api/login")
-async def login(data: LoginInput, response: Response) -> dict[str, str]:
+async def login(data: LoginInput, request: Request, response: Response) -> dict[str, str]:
+    ensure_same_origin(request)
     if not SECRET_KEY or not ADMIN_USERNAME or not ADMIN_PASSWORD:
         raise HTTPException(status_code=503, detail="ورود مدیر هنوز پیکربندی نشده است")
+    attempt_key = login_attempt_key(request, data.username)
+    retry_after = login_is_blocked(attempt_key)
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail="تلاش‌های ورود بیش از حد مجاز است؛ کمی بعد دوباره امتحان کنید",
+            headers={"Retry-After": str(retry_after)},
+        )
     valid_user = hmac.compare_digest(data.username, ADMIN_USERNAME)
     valid_pass = hmac.compare_digest(data.password, ADMIN_PASSWORD)
     if not (valid_user and valid_pass):
+        record_login_failure(attempt_key)
         audit("login_failed", data.username)
+        retry_after = login_is_blocked(attempt_key)
+        if retry_after:
+            raise HTTPException(
+                status_code=429,
+                detail="تلاش‌های ورود بیش از حد مجاز است؛ کمی بعد دوباره امتحان کنید",
+                headers={"Retry-After": str(retry_after)},
+            )
         raise HTTPException(status_code=401, detail="نام کاربری یا رمز عبور اشتباه است")
+    clear_login_failures(attempt_key)
     expires = int(time.time()) + 60 * 60 * 12
     response.set_cookie(
         key=SESSION_COOKIE,
@@ -145,10 +241,13 @@ async def login(data: LoginInput, response: Response) -> dict[str, str]:
 
 @app.post("/api/logout")
 async def logout(response: Response, request: Request) -> dict[str, str]:
+    ensure_same_origin(request)
     username = verify_session(request.cookies.get(SESSION_COOKIE))
     if username:
         audit("logout", username)
-    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="strict")
+    response.delete_cookie(
+        SESSION_COOKIE, path="/", httponly=True, secure=COOKIE_SECURE, samesite="strict"
+    )
     return {"status": "ok"}
 
 
