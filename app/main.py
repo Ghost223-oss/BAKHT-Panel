@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
+from .xui import XUIError, fetch_xui_snapshot
 
 load_dotenv()
 
@@ -182,7 +183,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title=APP_NAME,
-    version="0.2.0",
+    version="0.3.0",
     description="BAKHT Xray management panel API",
     lifespan=lifespan,
 )
@@ -261,25 +262,42 @@ async def dashboard(request: Request) -> dict[str, object]:
     require_admin(request)
     with sqlite3.connect(DATABASE_PATH) as connection:
         event_count = connection.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0]
+
+    try:
+        xui = await fetch_xui_snapshot()
+        xui_error = None
+    except XUIError as exc:
+        xui = {
+            "configured": True,
+            "connected": False,
+            "clients": 0,
+            "active_clients": 0,
+            "expired_clients": 0,
+            "traffic_used_bytes": 0,
+            "inbounds": 0,
+        }
+        xui_error = str(exc)
+
     return {
         "panel": "BAKHT",
-        "version": "0.2.0",
-        "clients": 0,
-        "active_clients": 0,
-        "expired_clients": 0,
-        "traffic_used_bytes": 0,
+        "version": "0.3.0",
+        "clients": xui["clients"],
+        "active_clients": xui["active_clients"],
+        "expired_clients": xui["expired_clients"],
+        "traffic_used_bytes": xui["traffic_used_bytes"],
+        "inbounds": xui["inbounds"],
+        "xui_connected": xui["connected"],
         "xray_connected": False,
         "audit_events": event_count,
-        "notice": "اتصال Xray هنوز تنظیم نشده است؛ آمار کاربران و ترافیک تا زمان اتصال واقعی خالی است.",
+        "notice": xui_error or xui["notice"],
     }
-
 
 @app.get("/health")
 async def health() -> JSONResponse:
     try:
         with sqlite3.connect(DATABASE_PATH) as connection:
             connection.execute("SELECT 1").fetchone()
-        return JSONResponse({"status": "ok", "application": APP_NAME, "version": "0.2.0", "database": "connected"})
+        return JSONResponse({"status": "ok", "application": APP_NAME, "version": "0.3.0", "database": "connected"})
     except sqlite3.Error:
         logger.exception("Database health check failed")
         return JSONResponse({"status": "error", "database": "unavailable"}, status_code=503)
@@ -287,7 +305,7 @@ async def health() -> JSONResponse:
 
 @app.get("/api/version")
 async def version() -> dict[str, str]:
-    return {"name": APP_NAME, "version": "0.2.0", "stage": "admin-dashboard-foundation"}
+    return {"name": APP_NAME, "version": "0.3.0", "stage": "readonly-3x-ui-integration"}
 
 
 DASHBOARD_HTML = r"""<!doctype html>
@@ -330,7 +348,7 @@ button,input{font:inherit}.hidden{display:none!important}.shell{min-height:100vh
 <div class="stat"><div class="stat-top"><span>منقضی‌شده</span><span class="stat-icon">◷</span></div><strong id="expired">—</strong><small>نیازمند تمدید</small></div>
 <div class="stat"><div class="stat-top"><span>مصرف ترافیک</span><span class="stat-icon">⇅</span></div><strong id="traffic">—</strong><small>مجموع مصرف کاربران</small></div>
 </div>
-<div class="lower"><section class="panel"><h3>وضعیت سرویس‌ها</h3><div class="server-row"><span>هسته پنل BAKHT</span><span class="pill" id="panelState">در حال بررسی</span></div><div class="server-row"><span>پایگاه داده</span><span class="pill" id="dbState">در حال بررسی</span></div><div class="server-row"><span>سرویس Xray</span><span class="pill off" id="xrayState">متصل نیست</span></div></section>
+<div class="lower"><section class="panel"><h3>وضعیت سرویس‌ها</h3><div class="server-row"><span>هسته پنل BAKHT</span><span class="pill" id="panelState">در حال بررسی</span></div><div class="server-row"><span>پایگاه داده</span><span class="pill" id="dbState">در حال بررسی</span></div><div class="server-row"><span>اتصال 3X-UI</span><span class="pill off" id="xrayState">متصل نیست</span></div></section>
 <section class="panel"><h3>رویدادهای اخیر</h3><div class="empty" id="events">رویدادهای مدیریتی پس از فعال‌سازی ثبت می‌شوند.</div></section></div>
 <div class="section-head"><h2>دسترسی سریع</h2><span>بخش‌های در حال توسعه</span></div><section class="panel"><div class="empty">مدیریت کاربران، ساخت کانفیگ، لینک اشتراک، QR Code، محدودیت حجم و زمان، و نگهبان‌های پایش در گام‌های بعدی به این پنل متصل خواهند شد.</div></section>
 </main></div>
@@ -340,7 +358,7 @@ async function api(path,options={}){const r=await fetch(path,{...options,headers
 function showLogin(){$('app').classList.add('hidden');$('login').classList.remove('hidden')}
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden')}
 function bytes(n){if(!n)return '۰ بایت';const u=['بایت','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return n.toFixed(1)+' '+u[i]}
-async function loadDashboard(){const d=await api('/api/dashboard');$('clients').textContent=d.clients.toLocaleString('fa-IR');$('active').textContent=d.active_clients.toLocaleString('fa-IR');$('expired').textContent=d.expired_clients.toLocaleString('fa-IR');$('traffic').textContent=bytes(d.traffic_used_bytes);$('notice').textContent=d.notice;$('xrayState').textContent=d.xray_connected?'متصل':'متصل نیست';$('xrayState').className=d.xray_connected?'pill':'pill off';$('events').textContent='تعداد رویدادهای ثبت‌شده: '+d.audit_events.toLocaleString('fa-IR');$('panelState').textContent='فعال';$('dbState').textContent='متصل'}
+async function loadDashboard(){const d=await api('/api/dashboard');$('clients').textContent=d.clients.toLocaleString('fa-IR');$('active').textContent=d.active_clients.toLocaleString('fa-IR');$('expired').textContent=d.expired_clients.toLocaleString('fa-IR');$('traffic').textContent=bytes(d.traffic_used_bytes);$('notice').textContent=d.notice;$('xrayState').textContent=d.xui_connected?'متصل':'متصل نیست';$('xrayState').className=d.xui_connected?'pill':'pill off';$('events').textContent='تعداد رویدادهای ثبت‌شده: '+d.audit_events.toLocaleString('fa-IR');$('panelState').textContent='فعال';$('dbState').textContent='متصل'}
 async function boot(){try{await api('/api/me');showApp();await loadDashboard()}catch(e){showLogin()}}
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='';try{await api('/api/login',{method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});$('password').value='';showApp();await loadDashboard()}catch(err){$('loginError').textContent=err.message}});
 $('logout').addEventListener('click',async()=>{try{await api('/api/logout',{method:'POST'})}finally{showLogin()}});
