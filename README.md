@@ -21,7 +21,7 @@ It does **not** require a separately installed 3X-UI server. The current managem
 4. Expose HTTP port `8080` and configure HTTPS at the host/reverse proxy.
 5. Use `/jx-health` as the health-check path.
 
-For Railway, the repository includes `railway.json`. Generate a public domain on port 8080 and attach the persistent volume before the first deployment.
+For Railway, the repository includes `railway.json`. Set service variable `PORT=8080`, generate a public domain targeting port 8080, and attach a persistent volume at `/etc/x-ui` before the first deployment.
 
 ## Local Docker
 
