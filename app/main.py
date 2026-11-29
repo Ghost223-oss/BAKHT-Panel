@@ -117,9 +117,9 @@ def ensure_same_origin(request: Request) -> None:
 
 
 def login_attempt_key(request: Request, username: str) -> str:
+    # Key by client address only so rotating usernames cannot bypass throttling.
     host = request.client.host if request.client else "unknown"
-    raw = f"{host}|{username.strip().casefold()}"
-    return hmac.new(SECRET_KEY.encode(), raw.encode(), hashlib.sha256).hexdigest()
+    return hmac.new(SECRET_KEY.encode(), host.encode(), hashlib.sha256).hexdigest()
 
 
 def login_is_blocked(key: str) -> int:
