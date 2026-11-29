@@ -1,0 +1,31 @@
+services:
+  bakht:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bakht-panel:latest
+    container_name: bakht-panel
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${BAKHT_HTTP_PORT:-8080}:8080"
+    environment:
+      BAKHT_ADMIN_USERNAME: ${BAKHT_ADMIN_USERNAME:?Set BAKHT_ADMIN_USERNAME in .env}
+      BAKHT_ADMIN_PASSWORD: ${BAKHT_ADMIN_PASSWORD:?Set BAKHT_ADMIN_PASSWORD in .env}
+      JX_DOMAIN: ${JX_DOMAIN:-}
+      JX_PANEL_PATH: ${JX_PANEL_PATH:-}
+      JX_TURBO: ${JX_TURBO:-auto}
+      JX_IPV6: ${JX_IPV6:-auto}
+      PORT_INTERNAL: "8080"
+      TZ: ${TZ:-Asia/Tehran}
+    volumes:
+      - bakht_data:/etc/x-ui
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/jx-health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+volumes:
+  bakht_data:
