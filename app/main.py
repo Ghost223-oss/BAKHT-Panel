@@ -327,7 +327,7 @@ button,input{font:inherit}.hidden{display:none!important}.shell{min-height:100vh
 <label class="field"><span>نام کاربری</span><input id="username" autocomplete="username" required></label>
 <label class="field"><span>رمز عبور</span><input id="password" type="password" autocomplete="current-password" required></label>
 <button class="btn primary" type="submit">ورود به پنل</button><div id="loginError" class="error"></div>
-<div class="login-foot">BAKHT PANEL · نسخه توسعه 0.2.0</div></form></div>
+<div class="login-foot">BAKHT PANEL · نسخه توسعه 0.3.0</div></form></div>
 <div id="app" class="shell hidden">
 <aside class="side"><div class="brand"><div class="mark">B</div><div><b>BAKHT</b><small>CONTROL CENTER</small></div></div>
 <div class="nav"><div class="nav-label">مدیریت اصلی</div>
@@ -338,7 +338,7 @@ button,input{font:inherit}.hidden{display:none!important}.shell{min-height:100vh
 <div class="nav-label" style="margin-top:25px">سیستم</div>
 <a href="#" data-soon="گزارش‌ها"><span class="nav-icon">▥</span><span>گزارش‌ها</span></a>
 <a href="#" data-soon="تنظیمات"><span class="nav-icon">⚙</span><span>تنظیمات</span></a></div>
-<div class="side-foot">نسخه 0.2.0<br>زیرساخت اولیه فعال است<br>اتصال Xray در انتظار تنظیم</div></aside>
+<div class="side-foot">نسخه 0.3.0<br>زیرساخت اولیه فعال است<br>اتصال Xray در انتظار تنظیم</div></aside>
 <main class="main"><header class="top"><div><div class="eyebrow">BAKHT / CONTROL CENTER</div><h1>داشبورد مدیریت</h1></div><div class="profile"><div class="avatar">مد</div><span class="who">مدیر سیستم</span><button id="logout" class="btn">خروج</button></div></header>
 <div id="notice" class="notice">در حال دریافت وضعیت سامانه…</div>
 <div class="section-head"><h2>نمای کلی سامانه</h2><span>اطلاعات زنده از پایگاه داده</span></div>
