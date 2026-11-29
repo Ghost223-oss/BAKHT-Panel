@@ -13,9 +13,11 @@ A Persian-first Xray management panel. BAKHT is being developed in milestones, w
 - [x] Same-origin / Fetch Metadata checks on login and logout
 - [x] Automated authentication and session tests
 - [ ] Stronger session revocation and production CSRF review
-- [ ] Xray / 3X-UI adapter
+- [x] Read-only 3X-UI v2.9.x API adapter (login + inbound statistics)
+- [ ] Xray core health checks and write operations
 - [ ] Client and subscription management
-- [ ] Usage and expiry monitoring
+- [x] Basic client totals, expiry/quota state, and traffic aggregation from 3X-UI
+- [ ] Per-client lifecycle, subscription links, and QR generation
 - [ ] Watchdogs, backups, and restore workflow
 - [ ] Production deployment validation
 
@@ -29,6 +31,19 @@ python -m pytest -q
 ```
 
 GitHub Actions runs the same tests for pushes and pull requests targeting `main`.
+
+## Connect an existing 3X-UI panel
+
+BAKHT can optionally read live inbound/client statistics from a 3X-UI v2.9.x instance. The adapter uses the panel's `POST /login` endpoint and then reads `GET /panel/api/inbounds/list`. It does not modify inbounds, clients, or Xray configuration.
+
+Set these environment variables in the hosting provider (not in Git):
+
+- `XUI_BASE_URL`: panel base URL, including any custom base path, for example `https://panel.example.com/secret-path/`
+- `XUI_USERNAME` and `XUI_PASSWORD`: a dedicated 3X-UI account
+- `XUI_INBOUND_ID`: optional numeric inbound ID to limit dashboard statistics
+- `XUI_VERIFY_TLS=true`: keep certificate verification enabled (default)
+
+Public 3X-UI hosts must use HTTPS. If the variables are absent, BAKHT stays in standalone mode and clearly reports that live statistics are unavailable. A successful 3X-UI API connection does not prove that the Xray core itself is healthy; core health monitoring is a separate milestone.
 
 ## Run locally
 
@@ -78,8 +93,8 @@ Open http://127.0.0.1:8080 and sign in with the admin credentials from `.env`. T
 
 ## Important
 
-The dashboard currently reports zero client and traffic values because no Xray server is connected yet. These are not live service statistics. The Xray adapter, client lifecycle, subscription links, QR generation, and watchdogs are future milestones.
+Without 3X-UI connection variables, the dashboard reports zero client and traffic values as placeholders. With a working 3X-UI connection, the dashboard reads aggregate client and traffic statistics. It does not yet manage clients or subscriptions, and it does not yet confirm Xray-core process health.
 
 ## Licensing
 
-The BAKHT implementation is being developed as an independent project. If code from a GPL-licensed project is incorporated or modified, the applicable GPL-3.0 obligations must be followed and the relevant upstream attribution preserved.
+The BAKHT adapter communicates with the 3X-UI HTTP API; it does not copy 3X-UI or JinX source code. JinX X4G is GPL-3.0 licensed; any future incorporation or modification of GPL-licensed source must follow the applicable GPL-3.0 obligations and preserve upstream attribution.
