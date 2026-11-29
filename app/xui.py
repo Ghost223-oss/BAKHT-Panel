@@ -31,7 +31,7 @@ def summarize_inbounds(inbounds: list[dict], inbound_id: int | None = None) -> d
     """Convert 3X-UI inbound/client records into aggregate dashboard metrics."""
     selected = [
         item for item in inbounds
-        if isinstance(item, dict) and (inbound_id is None or item.get("id") == inbound_id)
+        if isinstance(item, dict) and (inbound_id is None or int(item.get("id") or 0) == inbound_id)
     ]
     now_ms = int(time.time() * 1000)
     clients = 0
