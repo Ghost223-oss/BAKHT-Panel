@@ -1,0 +1,1 @@
+"""BAKHT Panel application package."""
