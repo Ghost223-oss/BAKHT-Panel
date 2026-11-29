@@ -1,19 +1,20 @@
 # BAKHT Panel
 
-A Persian-first Xray management panel. This repository starts with the secure application foundation; Xray/3X-UI integration, subscription management, monitoring agents, and deployment hardening will be added in subsequent milestones.
+A Persian-first Xray management panel. BAKHT is being developed in milestones, with an independent interface and a modular backend.
 
 ## Current status
 
 - [x] FastAPI application foundation
-- [x] SQLite initialization
+- [x] SQLite initialization and audit-event recording
 - [x] Health endpoint
-- [x] Environment-based configuration
-- [ ] Admin authentication and session management
+- [x] Persian RTL login screen and responsive admin dashboard
+- [x] Environment-configured admin login with signed HttpOnly session cookie
+- [ ] Login rate limiting, CSRF hardening, and session revocation
 - [ ] Xray / 3X-UI adapter
 - [ ] Client and subscription management
 - [ ] Usage and expiry monitoring
-- [ ] Watchdogs, audit logs, and backups
-- [ ] Docker deployment and persistent storage
+- [ ] Watchdogs, backups, and restore workflow
+- [ ] Production deployment validation
 
 ## Run locally
 
@@ -28,18 +29,39 @@ source .venv/bin/activate
 
 pip install -r requirements.txt
 cp .env.example .env
+```
+
+Edit `.env` and replace both placeholder secrets before starting:
+
+- `BAKHT_ADMIN_USERNAME`: administrator username
+- `BAKHT_ADMIN_PASSWORD`: a unique, long password
+- `BAKHT_SECRET_KEY`: a random secret with at least 32 characters
+- `BAKHT_COOKIE_SECURE=true` when using HTTPS
+
+Generate a secret on Linux/macOS with:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Start the application:
+
+```bash
 uvicorn app.main:app --host 127.0.0.1 --port 8080
 ```
 
-Open http://127.0.0.1:8080/health
+Open http://127.0.0.1:8080 and sign in with the admin credentials from `.env`. The health endpoint is http://127.0.0.1:8080/health.
 
-## Configuration
+## Deployment notes
 
-See `.env.example`. Never commit real passwords, API keys, panel credentials, or private subscription URLs.
+- Persist the directory containing `DATABASE_PATH` (default: `./data`) across restarts.
+- Configure secrets through the hosting provider's environment-variable settings; never commit `.env`.
+- Use HTTPS and set `BAKHT_COOKIE_SECURE=true` in production.
+- Do not expose this early build publicly as a production service. Rate limiting, CSRF protections, hardened session management, and the Xray integration still need implementation and testing.
 
 ## Important
 
-This is an early development scaffold, not a production-ready Xray panel. Do not expose it to the public internet until authentication, authorization, CSRF protection, rate limiting, TLS, backup/restore, and the Xray adapter have been implemented and tested.
+The dashboard currently reports zero client and traffic values because no Xray server is connected yet. These are not live service statistics. The Xray adapter, client lifecycle, subscription links, QR generation, and watchdogs are future milestones.
 
 ## Licensing
 
