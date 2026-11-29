@@ -9,7 +9,7 @@ A Persian-first Xray management panel. BAKHT is being developed in milestones, w
 - [x] Health endpoint
 - [x] Persian RTL login screen and responsive admin dashboard
 - [x] Environment-configured admin login with signed HttpOnly session cookie
-- [x] Persistent login throttling (per client address and username)
+- [x] Persistent login throttling (per client address)
 - [x] Same-origin / Fetch Metadata checks on login and logout
 - [x] Automated authentication and session tests
 - [ ] Stronger session revocation and production CSRF review
