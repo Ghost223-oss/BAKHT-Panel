@@ -29,13 +29,42 @@ Optional:
 ## Persistent storage
 Mount a persistent volume at exactly `/etc/x-ui`. Without it, the database, admin configuration, generated panel path, inbound clients, and backups can be lost when the container is replaced.
 
-## Deploy
-The root `Dockerfile` builds the full-stack image. On Railway, choose Dockerfile deployment, attach the volume at `/etc/x-ui`, set the two required admin variables, and expose HTTP port `8080`. Health check: `/jx-health`.
+## Deploy on a personal VPS (Docker Compose)
+Requirements: a Linux VPS with Docker Engine and the Docker Compose plugin installed. Allow inbound TCP on the chosen public HTTP port and configure HTTPS through a reverse proxy or a trusted TLS proxy.
 
-On other Docker hosts:
+1. Clone this repository on the VPS:
+   ```bash
+   git clone https://github.com/Ghost223-oss/BAKHT-Panel.git
+   cd BAKHT-Panel
+   ```
+2. Create your private environment file:
+   ```bash
+   cp .env.example .env
+   nano .env
+   ```
+   Set a unique administrator username and a password of at least 14 characters. Do not commit or share this file.
+3. Build and start:
+   ```bash
+   docker compose up -d --build
+   ```
+4. Check startup and health:
+   ```bash
+   docker compose ps
+   docker compose logs -f bakht
+   curl -fsS http://127.0.0.1:8080/jx-health
+   ```
+
+The Compose file creates a named persistent volume called `bakht_data` and mounts it at `/etc/x-ui`. Back up this volume regularly. To update, run `git pull` followed by `docker compose up -d --build`. Do not run `docker compose down -v` unless you intentionally want to delete the persistent database and configuration.
+
+## Deploy on Railway
+Use the root `Dockerfile` deployment (configured in `railway.json`), attach a persistent volume mounted at exactly `/etc/x-ui`, set `BAKHT_ADMIN_USERNAME` and `BAKHT_ADMIN_PASSWORD` as Railway service variables, and expose the container's HTTP port `8080`. Keep one replica because the panel uses a single persistent SQLite database. Health check path: `/jx-health`.
+
+## Other Docker hosts
+The root `Dockerfile` can also be built and run directly:
 ```bash
 docker build -t bakht-panel .
 docker run -d --name bakht-panel \
+  --restart unless-stopped \
   -p 8080:8080 \
   -v bakht-data:/etc/x-ui \
   -e BAKHT_ADMIN_USERNAME='your-admin' \
@@ -43,7 +72,7 @@ docker run -d --name bakht-panel \
   bakht-panel
 ```
 
-Put public deployments behind HTTPS at the hosting provider or a reverse proxy.
+Put public deployments behind HTTPS at the hosting provider or a reverse proxy. Do not expose the management panel over plain HTTP on an untrusted network.
 
 ## Licensing and source
 The runtime orchestration source is derived from [Ghost223-oss/greerge](https://github.com/Ghost223-oss/greerge), a GPL-3.0 fork of [x4gpanell/JinX-X4G](https://github.com/x4gpanell/JinX-X4G). The original GPL-3.0 license is included in the image at `/opt/jinx/THIRD_PARTY_LICENSE_GPL-3.0`. 3X-UI and Xray retain their respective upstream licenses. Any modifications to GPL-covered runtime code must be marked and distributed under applicable GPL terms.
