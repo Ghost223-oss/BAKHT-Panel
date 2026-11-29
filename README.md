@@ -25,7 +25,7 @@ Install the development dependencies and run the automated test suite:
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
-pytest -q
+python -m pytest -q
 ```
 
 GitHub Actions runs the same tests for pushes and pull requests targeting `main`.
