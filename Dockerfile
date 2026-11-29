@@ -5,7 +5,7 @@ ARG JINX_SOURCE_COMMIT=4c499ee90766e681d73dcdf968d800ec843ce335
 RUN apk add --no-cache git
 RUN git init /src \
  && git -C /src remote add origin https://github.com/Ghost223-oss/greerge.git \
- && git -C /src fetch --depth 1 origin "\${JINX_SOURCE_COMMIT}" \
+ && git -C /src fetch --depth 1 origin "${JINX_SOURCE_COMMIT}" \
  && git -C /src checkout --detach FETCH_HEAD
 
 FROM ghcr.io/mhsanaei/3x-ui:v2.9.4
@@ -25,8 +25,8 @@ RUN set -eux; \
    rm -rf /var/lib/apt/lists/*; \
  fi; \
  ARCH="$(uname -m)"; case "$ARCH" in x86_64|amd64) S6A=x86_64 ;; aarch64|arm64) S6A=aarch64 ;; *) S6A="$ARCH" ;; esac; \
- curl -fsSL --retry 8 --retry-delay 3 --retry-all-errors --connect-timeout 20 -o /tmp/s6-noarch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v\${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz"; \
- curl -fsSL --retry 8 --retry-delay 3 --retry-all-errors --connect-timeout 20 -o /tmp/s6-arch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v\${S6_OVERLAY_VERSION}/s6-overlay-\${S6A}.tar.xz"; \
+ curl -fsSL --retry 8 --retry-delay 3 --retry-all-errors --connect-timeout 20 -o /tmp/s6-noarch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-noarch.tar.xz"; \
+ curl -fsSL --retry 8 --retry-delay 3 --retry-all-errors --connect-timeout 20 -o /tmp/s6-arch.tar.xz "https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-${S6A}.tar.xz"; \
  tar -C / -Jxpf /tmp/s6-noarch.tar.xz; tar -C / -Jxpf /tmp/s6-arch.tar.xz; \
  rm -f /tmp/s6-*.tar.xz; \
  ln -sf /usr/share/zoneinfo/Asia/Tehran /etc/localtime; echo "Asia/Tehran" > /etc/timezone; \
