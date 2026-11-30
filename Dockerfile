@@ -1,7 +1,7 @@
 # BAKHT Full Stack: bundled 3X-UI v2.9.4 + Xray core.
 # JinX X4G runtime source is pinned to an immutable commit.
 FROM alpine:3.20 AS jinx-source
-ARG JINX_SOURCE_COMMIT=4c499ee90766e681d73dcdf968d800ec843ce335
+ARG JINX_SOURCE_COMMIT=d1d9375b470b7e30a59d941024204c282549944d
 RUN apk add --no-cache git
 RUN git init /src \
  && git -C /src remote add origin https://github.com/Ghost223-oss/greerge.git \
