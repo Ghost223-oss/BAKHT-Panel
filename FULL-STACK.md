@@ -57,7 +57,31 @@ Requirements: a Linux VPS with Docker Engine and the Docker Compose plugin insta
 The Compose file creates a named persistent volume called `bakht_data` and mounts it at `/etc/x-ui`. Back up this volume regularly. To update, run `git pull` followed by `docker compose up -d --build`. Do not run `docker compose down -v` unless you intentionally want to delete the persistent database and configuration.
 
 ## Deploy on Railway
-Use the root `Dockerfile` deployment (configured in `railway.json`). In the Railway service settings, set `PORT=8080`, `BAKHT_ADMIN_USERNAME`, and `BAKHT_ADMIN_PASSWORD` (at least 14 characters). Attach a persistent volume mounted at exactly `/etc/x-ui`, then generate a public domain targeting port `8080`. Keep one replica because the panel uses a single persistent SQLite database. Health check path: `/jx-health`. Railway uses the configured `PORT` for public routing and health checks; the container's Nginx listener is `0.0.0.0:8080`.
+
+Deploy the repository directly from GitHub. The root `railway.json` selects the root `Dockerfile`, sets one replica, and configures the `/jx-health` readiness check.
+
+1. In Railway, create a project and choose **Deploy from GitHub repo**. Link your GitHub account if prompted, grant Railway access to the private `Ghost223-oss/BAKHT-Panel` repository, then select the `main` branch.
+2. In the service settings, keep the **Root Directory** as `/` and the Dockerfile path as `/Dockerfile`. Do not add a custom start command; the image entrypoint starts the bundled services.
+3. Before the first deployment, open **Variables** and add:
+   - `PORT=8080`
+   - `BAKHT_ADMIN_USERNAME` = a unique administrator username
+   - `BAKHT_ADMIN_PASSWORD` = a unique password with at least 14 characters
+   Do not put real credentials in GitHub, `.env.example`, or chat. Enter them only in Railway's Variables panel. The container refuses to start if either required variable is missing or the password is too short.
+4. Before the first deployment, attach a Railway **Volume** to this service and set its mount path to exactly `/etc/x-ui`. Railway mounts volumes when the container starts, not while the image is built. Adding the volume after an initial boot can leave you with a new empty database instead of the data created on ephemeral storage.
+5. In **Settings → Networking**, generate a public domain and set its target port to `8080`. Keep a single replica: this runtime uses one SQLite database on the persistent volume and is not configured for multiple writers.
+6. Deploy. Railway should build from the Dockerfile. Check the deployment's build and runtime logs; then open `https://YOUR-DOMAIN/jx-health`. A `200` response means the panel, subscription service, Xray listener, and SQLite database passed the readiness check. `/jx-status` provides a human-readable component status report.
+
+The service configuration also sets the health-check path to `/jx-health` with a 300-second timeout. Railway's health check is a deployment-readiness gate, not continuous monitoring after the deployment becomes active. A new commit pushed to the connected `main` branch triggers a new build/deploy, subject to any Railway approval settings.
+
+Optional variables:
+- `JX_DOMAIN`: leave unset when using a Railway-generated domain; Railway provides `RAILWAY_PUBLIC_DOMAIN`.
+- `JX_PANEL_PATH`: optional custom panel base path. If omitted, a random path is generated and persisted on the volume.
+- `JX_TURBO=on|off|auto`: optional Xray tuning profile.
+- `JX_IPV6=off`: disable IPv6 behavior if required by the host.
+- `PORT_INTERNAL=8080`: internal Nginx port; already set by the image.
+
+Important: the admin username/password variables initialize a new database only. If the persistent volume already contains an initialized panel database, changing those variables does not overwrite the existing 3X-UI login. Change existing credentials from the panel itself.
+
 
 ## Other Docker hosts
 The root `Dockerfile` can also be built and run directly:
